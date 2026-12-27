@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE CORE | ลงเวลา</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#183b31;background:#f2f4f1}main{max-width:460px;margin:auto;padding:30px 16px 44px}header{padding:16px 4px 22px}h1{margin:0;font-size:32px;letter-spacing:.12em}header p{margin:6px 0 0;color:#536b60}section{background:white;border:1px solid #d8e0db;border-radius:18px;padding:20px;box-shadow:0 6px 24px #19382d0c}label{display:block;font-size:14px;font-weight:650;margin:15px 0 6px}input,button{font:inherit;width:100%;padding:13px;border-radius:9px}input{border:1px solid #b8c9bf;background:#fbfcfb}button{border:0;background:#244d3c;color:#fff;font-weight:650;cursor:pointer;margin:12px 0 0}button:disabled{opacity:.45;cursor:default}video,canvas{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:#dce2de;margin-top:12px}video[hidden],canvas[hidden],button[hidden]{display:none}.actions{display:flex;gap:10px}.actions button:last-child{background:#755443}#status{min-height:46px;font-size:15px;margin:14px 0;color:#425b4c}small{display:block;font-size:13px;line-height:1.5;color:#536b60;margin-top:14px}.note{padding:10px;border-radius:8px;background:#fff3db;color:#71490d;font-size:14px}
+</style></head><body><main><header><h1>THE CORE</h1><p>ระบบลงเวลาพนักงาน</p></header><section>
+<div id="previewNote" class="note" hidden>โหมดทดสอบกล้อง — ยังไม่ส่งข้อมูลเข้ารายงานจริง</div>
+<form id="clock" method="post">
+<label for="code">รหัสพนักงาน</label><input id="code" name="code" required maxlength="40" autocomplete="username" pattern="[A-Za-z0-9_-]+">
+<label for="pin">PIN ส่วนตัว (6 หลัก)</label><input id="pin" name="key" type="password" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6" autocomplete="current-password">
+<input type="hidden" name="photo"><input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy"><input type="hidden" name="action">
+<button type="button" id="start">เปิดกล้องและตรวจพิกัด</button><video id="video" autoplay playsinline muted hidden></video><canvas id="photo" hidden></canvas><button type="button" id="capture" hidden>ถ่ายรูปยืนยันตัวตน</button>
+<p id="status" role="status" aria-live="polite">อนุญาตกล้องและตำแหน่งเมื่อระบบถาม</p>
+<div class="actions"><button type="button" id="in" disabled>เข้างาน</button><button type="button" id="out" disabled>ออกงาน</button></div></form>
+<small>ระบบใช้รูปถ่ายและพิกัดเฉพาะตอนลงเวลาเพื่อให้เจ้าของร้านตรวจสอบการทำงาน</small></section></main>
+<script>
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbwZ4te8W__OJ2qBNGBZ_FklXuXfDEz4joxKAvfW90lfrLq9c7nXnVGKvJx2CXPj-Zve/exec';
+const $=s=>document.getElementById(s), form=$('clock');let stream=null,photo='',coords=null,capturedAt=0,locationAt=0,busy=false;
+$('previewNote').hidden=Boolean(ENDPOINT); if(ENDPOINT)form.action=ENDPOINT;
+function msg(s){$('status').textContent=s}
+function stop(){stream?.getTracks().forEach(t=>t.stop());stream=null}
+function ready(){const ok=photo&&coords&&!busy;$('in').disabled=!ok;$('out').disabled=!ok}
+$('start').onclick=async()=>{stop(); photo='';coords=null;$('photo').hidden=true;$('capture').hidden=true;ready();try{if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์ไม่รองรับกล้องสด กรุณาเปิดผ่าน HTTPS บน Safari หรือ Chrome');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});$('video').srcObject=stream;$('video').hidden=false;$('capture').hidden=false;msg('กำลังตรวจพิกัด…');navigator.geolocation.getCurrentPosition(p=>{coords=p.coords;locationAt=Date.now();msg(photo?'พร้อมลงเวลา':'ตรวจพิกัดแล้ว กรุณาถ่ายรูป');ready()},e=>msg('ตรวจตำแหน่งไม่ได้: '+e.message),{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){msg('เปิดกล้องไม่ได้: '+e.message)}};
+$('capture').onclick=()=>{let v=$('video'),c=$('photo');if(!v.videoWidth)return;let scale=Math.min(1,640/v.videoWidth);c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);c.getContext('2d').drawImage(v,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.78);capturedAt=Date.now();c.hidden=false;v.hidden=true;$('capture').hidden=true;stop();msg(coords?'พร้อมลงเวลา':'ถ่ายแล้ว กำลังรอพิกัด');ready()};
+function submit(action){if(busy||!form.reportValidity()||!photo||!coords)return;if(Date.now()-capturedAt>120000||Date.now()-locationAt>120000){photo='';coords=null;ready();return msg('กรุณาเปิดกล้องและตรวจพิกัดใหม่')}if(!ENDPOINT)return msg('ทดสอบกล้องและ GPS สำเร็จ — ยังไม่ได้บันทึกข้อมูลจริง');busy=true;ready();msg('กำลังส่งข้อมูลไปยังระบบลงเวลา…');form.elements.photo.value=photo;form.elements.lat.value=coords.latitude;form.elements.lng.value=coords.longitude;form.elements.accuracy.value=coords.accuracy;form.elements.action.value=action;HTMLFormElement.prototype.submit.call(form)}
+$('in').onclick=()=>submit('IN');$('out').onclick=()=>submit('OUT');window.addEventListener('pagehide',stop);
+</script></body></html>
